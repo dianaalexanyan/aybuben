@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aybuben: write Armenian letters in the air</title>
+<style>
+@font-face{font-family:G;src:url(fonts/latin-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:G;src:url(fonts/latin-700.woff2) format("woff2");font-weight:700}
+@font-face{font-family:G;src:url(fonts/armenian-400.woff2) format("woff2");font-weight:400;unicode-range:U+0530-058F}
+@font-face{font-family:G;src:url(fonts/armenian-700.woff2) format("woff2");font-weight:700;unicode-range:U+0530-058F}
+:root{--ink:#10303a;--soft:#33535c;--fog:#dfe7e8;--lamp:#c2410c;color-scheme:light}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#aebfc3;color:var(--ink);font:400 17px/1.4 G,"Noto Sans Armenian",system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:5px}
+[hidden]{display:none!important}
+#glass{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#video{position:fixed;width:2px;height:2px;opacity:0;pointer-events:none}
+header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 32px;pointer-events:none}
+header>*{pointer-events:auto}
+header b{font-size:20px}
+.bar{display:flex;align-items:center;gap:22px;flex-wrap:wrap;justify-content:flex-end}
+.link{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.link:hover{color:var(--lamp)}
+.seg{display:flex;background:rgb(255 255 255/.45);border-radius:99px;padding:4px}
+.seg button{padding:7px 17px;border-radius:99px}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+#say{position:fixed;left:50%;top:86px;transform:translateX(-50%);margin:0;text-align:center;font-size:19px;max-width:min(92vw,40em);pointer-events:none;text-wrap:balance}
+footer{position:fixed;left:0;right:0;bottom:0;padding:0 32px 26px;display:flex;align-items:flex-end;justify-content:space-between;gap:30px;pointer-events:none}
+footer>*{pointer-events:auto}
+#text{margin:0;font-weight:700;font-size:clamp(44px,7.4vw,108px);line-height:1;letter-spacing:.03em;min-height:1em;overflow-wrap:anywhere;pointer-events:none}
+#text .todo{opacity:.24}
+#text .now{color:var(--lamp);opacity:1}
+#text .new{display:inline-block;animation:land .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes land{from{transform:translateY(-.7em) scale(1.7);opacity:0}}
+#mean{margin:0 0 8px;font-size:19px}
+#guess{flex:none;width:316px;background:rgb(255 255 255/.62);border-radius:16px;padding:15px 17px 16px}
+#guess p{margin:0 0 9px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr) auto;gap:8px}
+.chips button{background:#fff;border-radius:10px;padding:7px 4px 6px;font-size:29px;font-weight:700;line-height:1.1}
+.chips button small{display:block;font-size:13px;font-weight:400;color:var(--soft);margin-top:3px}
+.chips button:hover{background:var(--ink);color:#fff}.chips button:hover small{color:#fff}
+.chips .more{font-size:15px;font-weight:400;padding:7px 11px}
+#abc{position:fixed;inset:0;display:grid;place-items:center;background:rgb(16 48 58/.55);z-index:4;padding:18px;overflow:auto}
+#abc>div{background:var(--fog);border-radius:18px;padding:24px;max-width:680px;width:100%}
+#abc h2{margin:0 0 14px;font-size:22px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:7px;margin-bottom:16px}
+#grid button{background:#fff;border-radius:9px;font-size:26px;font-weight:700;padding:9px 0}
+#grid button:hover{background:var(--ink);color:#fff}
+#intro{position:fixed;inset:0;display:grid;align-content:center;padding:90px max(32px,8vw) 40px;overflow:auto;pointer-events:none}
+#intro>*{pointer-events:auto}
+#intro h1{font-size:clamp(42px,6.3vw,94px);line-height:1;letter-spacing:-.035em;margin:0 0 22px;max-width:10.5em;text-wrap:balance}
+#intro p{font-size:21px;max-width:31em;margin:0 0 28px;text-wrap:pretty}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:14px 26px}
+.main{background:var(--ink);color:#fff;font-weight:700;font-size:19px;padding:15px 27px;border-radius:99px}
+.main:hover{background:var(--lamp)}
+#intro small{display:block;margin-top:26px;font-size:15px;max-width:40em}
+#error{color:#8d1d08;font-weight:700;font-size:17px!important;margin:18px 0 0!important}#error:empty{display:none}
+@media (max-width:860px){
+ header{padding:14px 18px}.bar{gap:10px 16px}header b{display:none}header{justify-content:center}.bar{justify-content:center}
+ #say{top:112px;font-size:17px}footer{flex-direction:column;align-items:stretch;gap:14px;padding:0 18px 18px}#guess{width:100%}
+ #intro{padding:40px 22px}#intro p{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<video id="video" playsinline muted></video>
+<canvas id="glass"></canvas>
+<header id="top" hidden><b>Aybuben</b><div class="bar">
+  <div class="seg"><button id="words" aria-pressed="true">Words</button><button id="free" aria-pressed="false">Free writing</button></div>
+  <button class="link" id="skip">Another word</button><button class="link" id="undo">Erase last</button><button class="link" id="save" hidden></button><button class="link" id="quit">Exit</button>
+</div></header>
+<p id="say" role="status"></p>
+<footer id="foot" hidden>
+  <div><p id="mean"></p><p id="text" lang="hy"></p></div>
+  <div id="guess" hidden><p id="ask"></p><div class="chips" id="chips" lang="hy"></div></div>
+</footer>
+<section id="intro">
+  <h1>Write Armenian on foggy glass</h1>
+  <p>Pinch your thumb and index finger and draw a letter in the air. A small neural network reads it, and you can teach it your own handwriting.</p>
+  <div class="go"><button class="main" id="start">Turn on the camera</button><button class="link" id="mouse">Use mouse or touch</button></div>
+  <p id="error" role="alert"></p>
+  <small>Everything runs in your browser. The camera picture and your letters are not sent anywhere.</small>
+</section>
+<div id="abc" hidden role="dialog" aria-modal="true" aria-labelledby="abch"><div><h2 id="abch">Which letter did you write?</h2><div id="grid" lang="hy"></div><button class="link" id="close">Close</button></div></div>
+<script src="net.js"></script>
+<script>
+const $ = (id) => document.getElementById(id), HANDS = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/', KEY = 'aybuben-v1';
+const video = $('video'), glass = $('glass'), ctx = glass.getContext('2d');
+const WORDS = [['ՍԵՐ', 'love'], ['ՏՈՒՆ', 'home'], ['ՀԱՑ', 'bread'], ['ՋՈՒՐ', 'water'], ['ՆՈՒՌ', 'pomegranate'], ['ԱՐԵՎ', 'sun'], ['ԿԱՏՈՒ', 'cat'], ['ՁՅՈՒՆ', 'snow'], ['ԾՈՎ', 'sea'], ['ՔԱՂԱՔ', 'city'], ['ԲԱՐԵՎ', 'hello'], ['ԸՆԿԵՐ', 'friend'], ['ԵՐԵՎԱՆ', 'Yerevan'], ['ՀԱՅԱՍՏԱՆ', 'Armenia']];
+let reader = null;
+
+// ------------------------------------------------------------ foggy glass
+let W = 0, H = 0, dpr = 1;
+const make = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
+let scene = make(1, 1), fog = make(1, 1), tiny = make(1, 1), tiny2 = make(1, 1), soft = [make(1, 1), make(1, 1)];
+function resize() {
+  dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  glass.width = W * dpr; glass.height = H * dpr; scene = make(glass.width, glass.height); fog = make(glass.width, glass.height);
+  tiny = make(Math.ceil(W / 14), Math.ceil(H / 14)); tiny2 = make(Math.ceil(W / 34), Math.ceil(H / 34));
+  soft = [make(tiny2.width * 2, tiny2.height * 2), make(tiny2.width * 4, tiny2.height * 4)];
+  evening(scene.getContext('2d'), scene.width, scene.height); blurScene();
+}
+// Behind the glass, when there is no camera: dusk, a two-peaked mountain and city lights.
+function evening(c, w, h) {
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#173a52'); g.addColorStop(0.42, '#c9705a'); g.addColorStop(0.6, '#f0b068'); g.addColorStop(1, '#2b2a45');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#3c3d63'; c.beginPath(); c.moveTo(0, h * 0.7);
+  [[0.12, 0.62], [0.24, 0.47], [0.3, 0.44], [0.4, 0.58], [0.47, 0.6], [0.6, 0.35], [0.67, 0.31], [0.74, 0.37], [0.88, 0.58], [1, 0.66], [1, 1], [0, 1]].forEach(([x, y]) => c.lineTo(x * w, y * h)); c.fill();
+  c.fillStyle = '#f3e4dc'; c.beginPath(); [[0.575, 0.392], [0.6, 0.35], [0.67, 0.31], [0.74, 0.37], [0.765, 0.41], [0.72, 0.4], [0.69, 0.43], [0.65, 0.395], [0.62, 0.42]].forEach(([x, y], i) => (i ? c.lineTo(x * w, y * h) : c.moveTo(x * w, y * h))); c.fill();
+  c.fillStyle = '#1b1c33'; c.fillRect(0, h * 0.76, w, h);
+  let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let x = 0; x < w;) { const bw = w * (0.02 + r() * 0.045), bh = h * (0.03 + r() * 0.15); c.fillStyle = '#1b1c33'; c.fillRect(x, h * 0.78 - bh, bw + 1, bh); x += bw; }
+  for (let i = 0; i < 260; i++) { c.fillStyle = ['#ffd58a', '#ffb45e', '#fff1cf', '#ff8d5c', '#9fd6e8'][Math.floor(r() * 5)]; c.globalAlpha = 0.45 + r() * 0.55; const q = h * (0.0025 + r() * 0.005); c.beginPath(); c.arc(r() * w, h * (0.72 + r() * 0.28), q, 0, 7); c.fill(); }
+  c.globalAlpha = 1;
+}
+function blurScene() {
+  // Shrinking and stretching is a cheap wide blur.
+  tiny.getContext('2d').drawImage(scene, 0, 0, tiny.width, tiny.height);
+  tiny2.getContext('2d').drawImage(tiny, 0, 0, tiny2.width, tiny2.height);
+  // Growing back in small steps, averaging neighbours, hides the square pixels.
+  let from = tiny2;
+  for (const to of soft) {
+    const c = to.getContext('2d'); c.imageSmoothingQuality = 'high'; c.globalAlpha = 1; c.drawImage(from, 0, 0, to.width, to.height);
+    [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]].forEach(([x, y], i) => { c.globalAlpha = 1 / (i + 2); c.drawImage(from, x, y, to.width, to.height); });
+    from = to;
+  }
+}
+function wipe(c, s, alpha) {
+  c.globalAlpha = alpha; c.lineWidth = penWidth(); c.beginPath();
+  s.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); if (s.length === 1) c.lineTo(s[0][0] + 0.1, s[0][1]); c.stroke();
+}
+const penWidth = () => Math.max(16, Math.min(W, H) * 0.036);
+let strokes = [], pen = null, old = [], drips = [], cursor = null, ghost = null;
+function paint(t) {
+  if (stream && video.videoWidth) {
+    const c = scene.getContext('2d'), k = Math.max(scene.width / video.videoWidth, scene.height / video.videoHeight), w = video.videoWidth * k, h = video.videoHeight * k;
+    c.save(); c.translate(scene.width, 0); c.scale(-1, 1); c.drawImage(video, (scene.width - w) / 2, (scene.height - h) / 2, w, h); c.restore(); blurScene();
+  }
+  const f = fog.getContext('2d');
+  f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1; f.imageSmoothingQuality = 'high';
+  f.drawImage(soft[1], 0, 0, fog.width, fog.height); f.fillStyle = 'rgb(224 233 234/.7)'; f.fillRect(0, 0, fog.width, fog.height);
+  f.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (ghost && mode) { f.globalAlpha = 0.17; f.fillStyle = '#10303a'; f.font = `400 ${Math.min(W * 0.5, H * 0.52)}px G`; f.textAlign = 'center'; f.textBaseline = 'middle'; f.fillText(ghost, W / 2, H * 0.47); }
+  f.globalCompositeOperation = 'destination-out'; f.lineCap = f.lineJoin = 'round';
+  strokes.forEach((s) => wipe(f, s, 1));
+  old = old.filter((o) => t - o.t < 900); old.forEach((o) => o.strokes.forEach((s) => wipe(f, s, 1 - (t - o.t) / 900)));
+  drips = drips.filter((d) => t - d.t < 5200);
+  drips.forEach((d) => { const a = (t - d.t) / 5200, len = d.len * (1 - (1 - Math.min(1, a * 1.6)) ** 2); f.globalAlpha = Math.min(1, (1 - a) * 2.4); f.lineWidth = d.w; f.beginPath(); f.moveTo(d.x, d.y); f.lineTo(d.x, d.y + len); f.stroke(); f.beginPath(); f.arc(d.x, d.y + len, d.w * 0.85, 0, 7); f.fill(); });
+  f.globalAlpha = 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scene, 0, 0); ctx.drawImage(fog, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (cursor) {
+    ctx.beginPath(); ctx.arc(cursor.x, cursor.y, pen ? 9 : 17, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#c2410c';
+    if (pen) ctx.fill(); ctx.stroke(); if (!pen) { ctx.lineWidth = 1.5; ctx.strokeStyle = '#10303a'; ctx.beginPath(); ctx.arc(cursor.x, cursor.y, 19, 0, 7); ctx.stroke(); }
+  }
+  if (!pen && strokes.length && lifted) { // the ring closes when the letter is about to be read
+    const s = strokes[strokes.length - 1], e = cursor || { x: s[s.length - 1][0], y: s[s.length - 1][1] };
+    ctx.beginPath(); ctx.arc(e.x, e.y, 27, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (t - lifted) / PAUSE)); ctx.lineWidth = 4; ctx.strokeStyle = '#c2410c'; ctx.stroke();
+  }
+}
+
+// ---------------------------------------------------------------- writing
+const PAUSE = 1150; // ms with the pen up before the letter is read
+let mode = null, writing = 'words', lifted = 0, running = 0;
+function down(x, y) { if (!mode || !$('abc').hidden) return; pen = [[x, y]]; strokes.push(pen); lifted = 0; }
+function move(x, y) {
+  if (!pen) return; const l = pen[pen.length - 1];
+  if (Math.hypot(x - l[0], y - l[1]) < 2.5) return;
+  pen.push([x, y]);
+  if (Math.random() < 0.012 && drips.length < 7) drips.push({ x, y, t: performance.now() + 250, len: 40 + Math.random() * H * 0.16, w: 2.5 + Math.random() * 2.5 });
+}
+function up() { if (!pen) return; pen = null; lifted = performance.now(); }
+const length = (s) => s.reduce((a, p, i) => a + (i ? Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1]) : 0), 0);
+function finish() {
+  const s = strokes; strokes = []; lifted = 0; old.push({ strokes: s, t: performance.now() });
+  if (s.reduce((a, x) => a + length(x), 0) < Math.min(W, H) * 0.09) { say('That was too small to read. Write bigger.'); return; }
+  const g = reader.read(s); last = { strokes: s, guess: g[0].letter, g };
+  writing === 'words' ? checkWord() : addFree();
+}
+
+// ---------------------------------------------------------- words and text
+let word = 0, done = 0, text = '', last = null, misses = 0, fresh = false;
+const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+let mine = load(); // every labelled letter: { y, guess, strokes, taught }
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(mine.slice(-300))); } catch (e) { /* full or private */ } count(); };
+function count() {
+  const n = mine.length; $('save').hidden = !n; $('save').textContent = `Download my letters (${n})`;
+}
+const compact = (s) => { // keep shapes small: unit box, two digits, thinned out
+  const all = s.flat(), x0 = Math.min(...all.map((p) => p[0])), y0 = Math.min(...all.map((p) => p[1])), k = Math.max(...all.map((p) => p[0])) - x0, m = Math.max(k, Math.max(...all.map((p) => p[1])) - y0) || 1;
+  return s.map((q) => { const o = []; q.forEach((p, i) => { const v = [+((p[0] - x0) / m).toFixed(3), +((p[1] - y0) / m).toFixed(3)], l = o[o.length - 1]; if (!l || i === q.length - 1 || Math.hypot(v[0] - l[0], v[1] - l[1]) > 0.018) o.push(v); }); return o; });
+};
+function keep(letter, taught) { mine.push({ y: letter, guess: last.guess, strokes: compact(last.strokes), taught }); if (taught) reader.teach(letter, last.strokes); store(); }
+const say = (t) => { $('say').textContent = t; };
+function checkWord() {
+  const want = WORDS[word][0][done];
+  if (last.guess === want) {
+    keep(want, false); done++; misses = 0; fresh = true; $('guess').hidden = true;
+    if (done === WORDS[word][0].length) { say(`You wrote “${WORDS[word][1]}”.`); const id = running; setTimeout(() => { if (id === running && writing === 'words' && done === WORDS[word][0].length) nextWord(); }, 2200); }
+    else say(['Yes', 'Got it', 'Clear', 'Good'][done % 4]);
+  } else {
+    misses++; say(`I read ${last.guess}, not ${want}. Try again${misses > 1 ? ', or teach me your way' : ''}.`);
+    $('ask').textContent = 'Was it right? Teach me:';
+    $('chips').innerHTML = ''; chip(want, 'my ' + want); $('guess').hidden = false;
+  }
+  show();
+}
+function nextWord() { word = (word + 1) % WORDS.length; done = 0; misses = 0; $('guess').hidden = true; say(''); show(); }
+function addFree() {
+  text = (text + last.guess).slice(-14); fresh = true; last.at = text.length - 1; say('');
+  $('ask').textContent = 'Not that letter? Pick the right one:'; $('chips').innerHTML = '';
+  last.g.slice(1, 4).forEach((g) => chip(g.letter, g.p < 0.01 ? 'under 1%' : Math.round(g.p * 100) + '%'));
+  const m = document.createElement('button'); m.className = 'more'; m.textContent = 'All'; m.lang = 'en'; m.onclick = () => { $('abc').hidden = false; $('grid').firstChild.focus(); }; $('chips').append(m);
+  $('guess').hidden = false; show();
+}
+function chip(letter, note) { const b = document.createElement('button'); b.innerHTML = `${letter}<small>${note}</small>`; b.onclick = () => correct(letter); $('chips').append(b); }
+function correct(letter) {
+  if (!last) return;
+  keep(letter, true); $('guess').hidden = true; $('abc').hidden = true;
+  if (writing === 'words') { say(`Thank you. I will remember your ${letter}.`); if (letter === WORDS[word][0][done]) { done++; misses = 0; fresh = true; if (done === WORDS[word][0].length) setTimeout(nextWord, 1500); } }
+  else { text = text.slice(0, last.at) + letter + text.slice(last.at + 1); say(`Thank you. I will remember your ${letter}.`); }
+  last = null; show();
+}
+function show() {
+  const el = $('text');
+  if (writing === 'words') {
+    const w = WORDS[word][0]; ghost = w[done] || null; $('mean').textContent = WORDS[word][1];
+    el.innerHTML = [...w].map((c, i) => `<span class="${i < done ? (fresh && i === done - 1 ? 'new' : '') : i === done ? 'now' : 'todo'}">${c}</span>`).join('');
+  } else {
+    ghost = null; $('mean').textContent = '';
+    el.innerHTML = [...text].map((c, i) => `<span class="${fresh && i === text.length - 1 ? 'new' : ''}">${c}</span>`).join('');
+  }
+  fresh = false; $('skip').hidden = writing !== 'words'; $('undo').hidden = writing === 'words' || !text;
+  $('words').setAttribute('aria-pressed', writing === 'words'); $('free').setAttribute('aria-pressed', writing === 'free');
+}
+function choose(w) { writing = w; strokes = []; pen = null; lifted = 0; last = null; $('guess').hidden = true; say(w === 'words' ? 'Follow the pale letter' : 'Write any capital letter'); show(); }
+$('words').onclick = () => choose('words'); $('free').onclick = () => choose('free'); $('skip').onclick = nextWord;
+$('undo').onclick = () => { text = text.slice(0, -1); $('guess').hidden = true; last = null; show(); };
+$('close').onclick = () => { $('abc').hidden = true; };
+addEventListener('keydown', (e) => { if (e.key === 'Escape') $('abc').hidden = true; });
+$('save').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(mine)], { type: 'application/json' })); a.download = 'my-letters.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+
+// ------------------------------------------------------------------ input
+glass.addEventListener('pointerdown', (e) => { if (e.button) return; try { glass.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ } cursor = null; down(e.clientX, e.clientY); });
+glass.addEventListener('pointermove', (e) => (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).concat().forEach((q) => move(q.clientX, q.clientY)));
+glass.addEventListener('pointerup', up); glass.addEventListener('pointercancel', up);
+let pinched = false, lost = 0;
+/** h: 21 landmarks, normalised to the video, not mirrored. */
+function onHand(h) {
+  if (!h) { if (++lost > 6 && (cursor || pinched)) { cursor = null; if (pinched) { pinched = false; up(); } } return; }
+  lost = 0;
+  const a = video.videoWidth / video.videoHeight || 16 / 9, k = Math.max(W / a, H), w = a * k;
+  const P = (i) => ({ x: W - (h[i].x * w + (W - w) / 2), y: h[i].y * k + (H - k) / 2 }), d = (i, j) => { const p = P(i), q = P(j); return Math.hypot(p.x - q.x, p.y - q.y); };
+  const unit = Math.max(d(0, 9), d(5, 17) * 1.25), gap = d(4, 8) / unit, t = P(4), i = P(8), aim = { x: (t.x + i.x) / 2, y: (t.y + i.y) / 2 };
+  if (cursor) { const m = Math.min(1, 0.3 + Math.hypot(aim.x - cursor.x, aim.y - cursor.y) / unit * 1.6); cursor = { x: cursor.x + (aim.x - cursor.x) * m, y: cursor.y + (aim.y - cursor.y) * m }; } else cursor = aim;
+  // Two thresholds, so the pen does not flicker at the edge of a pinch.
+  if (!pinched && gap < 0.23) { pinched = true; down(cursor.x, cursor.y); } else if (pinched && gap > 0.36) { pinched = false; up(); } else if (pinched) move(cursor.x, cursor.y);
+}
+let stream = null, tracker = null;
+const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('model')); }; document.head.append(s); });
+async function loadTracker() {
+  if (tracker) return;
+  if (!window.Hands) await script(HANDS + 'hands.js');
+  const t = new window.Hands({ locateFile: (f) => HANDS + f });
+  t.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  t.onResults((r) => { if (mode === 'camera') onHand(r.multiHandLandmarks && r.multiHandLandmarks[0]); });
+  try { await t.initialize(); } catch (e) { throw new Error('model'); }
+  tracker = t;
+}
+function begin(m) {
+  mode = m; running++; $('intro').hidden = true; $('top').hidden = $('foot').hidden = false; cursor = null; pinched = false; done = 0; strokes = []; count(); choose('words');
+  say(m === 'camera' ? 'Pinch your thumb and index finger to draw. Follow the pale letter.' : 'Draw the pale letter on the glass');
+}
+function end(message = '') {
+  mode = null; running++; if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; cursor = null; strokes = []; pen = null; ghost = null; resize();
+  $('intro').hidden = false; $('top').hidden = $('foot').hidden = true; $('abc').hidden = true; say(''); $('error').textContent = message;
+}
+$('quit').onclick = () => end();
+$('mouse').onclick = () => { $('error').textContent = ''; begin('mouse'); };
+$('start').onclick = async () => {
+  const b = $('start'); $('error').textContent = ''; b.disabled = $('mouse').disabled = true; b.textContent = 'Starting the camera…';
+  try {
+    if (!navigator.mediaDevices) throw Object.assign(new Error(), { name: 'NotAllowedError' });
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
+    stream = s; video.srcObject = s; await video.play(); b.textContent = 'Loading the hand model…';
+    await loadTracker(); await tracker.send({ image: video }); begin('camera');
+    const id = running; s.getVideoTracks()[0].onended = () => { if (id === running) end('The camera was disconnected.'); };
+    let seen = -1;
+    const track = async () => {
+      if (id !== running) return;
+      try { if (video.currentTime !== seen) { seen = video.currentTime; await tracker.send({ image: video }); } } catch (e) { if (id === running) end('Hand tracking stopped working. Reload the page and try again.'); return; }
+      requestAnimationFrame(track);
+    };
+    track();
+  } catch (e) {
+    end(e.message === 'model' ? 'The hand model did not load. Check your internet connection, or use mouse or touch.' : e.name === 'NotAllowedError' ? 'The browser did not allow the camera. Allow it for this page, or use mouse or touch.'
+      : e.name === 'NotFoundError' ? 'No camera was found. You can use mouse or touch.' : e.name === 'NotReadableError' ? 'Another app is using the camera. Close it and try again.' : 'The camera could not start. Try again, or use mouse or touch.');
+  } finally { b.disabled = $('mouse').disabled = false; b.textContent = 'Turn on the camera'; }
+};
+function loop() {
+  const t = performance.now();
+  if (lifted && !pen && t - lifted > PAUSE) finish();
+  paint(t); requestAnimationFrame(loop);
+}
+addEventListener('resize', resize);
+(window.MODEL ? Promise.resolve(window.MODEL) : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'model.js'; s.onload = () => ok(window.MODEL); s.onerror = no; document.head.append(s); })).then((m) => {
+  reader = window.Aybuben.createReader(m);
+  mine.filter((e) => e.taught).forEach((e) => reader.teach(e.y, e.strokes));
+  $('grid').innerHTML = ''; m.letters.forEach((l) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => correct(l); $('grid').append(b); });
+}).catch(() => { $('start').disabled = $('mouse').disabled = true; $('error').textContent = 'The letter model did not load. Reload the page.'; });
+resize(); loop();
+</script>
+</body>
+</html>
