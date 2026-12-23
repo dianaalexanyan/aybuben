@@ -28,6 +28,8 @@ header b{font-size:20px}
 .seg button{padding:7px 17px;border-radius:99px}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
 #say{position:fixed;left:50%;top:86px;transform:translateX(-50%);margin:0;text-align:center;font-size:19px;max-width:min(92vw,40em);pointer-events:none;text-wrap:balance}
+#cam{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);margin:0;background:var(--ink);color:#fff;padding:10px 18px;border-radius:99px;pointer-events:none;text-align:center;max-width:min(92vw,30em);z-index:2}
+#cam.draw{background:var(--lamp)}
 footer{position:fixed;left:0;right:0;bottom:0;padding:0 32px 26px;display:flex;align-items:flex-end;justify-content:space-between;gap:30px;pointer-events:none}
 footer>*{pointer-events:auto}
 #text{margin:0;font-weight:700;font-size:clamp(44px,7.4vw,108px);line-height:1;letter-spacing:.03em;min-height:1em;overflow-wrap:anywhere;pointer-events:none}
@@ -60,7 +62,7 @@ footer>*{pointer-events:auto}
 #error{color:#8d1d08;font-weight:700;font-size:17px!important;margin:18px 0 0!important}#error:empty{display:none}
 @media (max-width:860px){
  header{padding:14px 18px}.bar{gap:10px 16px}header b{display:none}header{justify-content:center}.bar{justify-content:center}
- #say{top:112px;font-size:17px}footer{flex-direction:column;align-items:stretch;gap:14px;padding:0 18px 18px}#guess{width:100%}
+ #say{top:112px;font-size:17px}#cam{bottom:auto;top:172px;font-size:15px}footer{flex-direction:column;align-items:stretch;gap:14px;padding:0 18px 18px}#guess{width:100%}
  #intro{padding:40px 22px}#intro p{font-size:18px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -74,19 +76,21 @@ footer>*{pointer-events:auto}
   <button class="link" id="skip">Another word</button><button class="link" id="undo">Erase last</button><button class="link" id="save" hidden></button><button class="link" id="quit">Exit</button>
 </div></header>
 <p id="say" role="status"></p>
+<p id="cam" hidden></p>
 <footer id="foot" hidden>
   <div><p id="mean"></p><p id="text" lang="hy"></p></div>
   <div id="guess" hidden><p id="ask"></p><div class="chips" id="chips" lang="hy"></div></div>
 </footer>
 <section id="intro">
   <h1>Write Armenian on foggy glass</h1>
-  <p>Pinch your thumb and index finger and draw a letter in the air. A small neural network reads it, and you can teach it your own handwriting.</p>
+  <p>Point with one finger and draw a letter in the air. Open your hand to lift the pen. A small neural network reads it, and you can teach it your own handwriting.</p>
   <div class="go"><button class="main" id="start">Turn on the camera</button><button class="link" id="mouse">Use mouse or touch</button></div>
   <p id="error" role="alert"></p>
   <small>Everything runs in your browser. The camera picture and your letters are not sent anywhere.</small>
 </section>
 <div id="abc" hidden role="dialog" aria-modal="true" aria-labelledby="abch"><div><h2 id="abch">Which letter did you write?</h2><div id="grid" lang="hy"></div><button class="link" id="close">Close</button></div></div>
 <script src="net.js"></script>
+<script src="gesture.js"></script>
 <script>
 const $ = (id) => document.getElementById(id), HANDS = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/', KEY = 'aybuben-v1';
 const video = $('video'), glass = $('glass'), ctx = glass.getContext('2d');
@@ -98,7 +102,7 @@ let W = 0, H = 0, dpr = 1;
 const make = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
 let scene = make(1, 1), fog = make(1, 1), tiny = make(1, 1), tiny2 = make(1, 1), soft = [make(1, 1), make(1, 1)];
 function resize() {
-  dpr = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  dpr = mode === 'camera' ? 1 : Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
   glass.width = W * dpr; glass.height = H * dpr; scene = make(glass.width, glass.height); fog = make(glass.width, glass.height);
   tiny = make(Math.ceil(W / 14), Math.ceil(H / 14)); tiny2 = make(Math.ceil(W / 34), Math.ceil(H / 34));
   soft = [make(tiny2.width * 2, tiny2.height * 2), make(tiny2.width * 4, tiny2.height * 4)];
@@ -142,7 +146,7 @@ function paint(t) {
   }
   const f = fog.getContext('2d');
   f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'source-over'; f.globalAlpha = 1; f.imageSmoothingQuality = 'high';
-  f.drawImage(soft[1], 0, 0, fog.width, fog.height); f.fillStyle = 'rgb(224 233 234/.7)'; f.fillRect(0, 0, fog.width, fog.height);
+  f.drawImage(soft[1], 0, 0, fog.width, fog.height); f.fillStyle = mode === 'camera' ? 'rgb(224 233 234/.5)' : 'rgb(224 233 234/.7)'; f.fillRect(0, 0, fog.width, fog.height);
   f.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (ghost && mode) { f.globalAlpha = 0.17; f.fillStyle = '#10303a'; f.font = `400 ${Math.min(W * 0.5, H * 0.52)}px G`; f.textAlign = 'center'; f.textBaseline = 'middle'; f.fillText(ghost, W / 2, H * 0.47); }
   f.globalCompositeOperation = 'destination-out'; f.lineCap = f.lineJoin = 'round';
@@ -152,6 +156,7 @@ function paint(t) {
   drips.forEach((d) => { const a = (t - d.t) / 5200, len = d.len * (1 - (1 - Math.min(1, a * 1.6)) ** 2); f.globalAlpha = Math.min(1, (1 - a) * 2.4); f.lineWidth = d.w; f.beginPath(); f.moveTo(d.x, d.y); f.lineTo(d.x, d.y + len); f.stroke(); f.beginPath(); f.arc(d.x, d.y + len, d.w * 0.85, 0, 7); f.fill(); });
   f.globalAlpha = 1;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(scene, 0, 0); ctx.drawImage(fog, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (hand) drawHand();
   if (cursor) {
     ctx.beginPath(); ctx.arc(cursor.x, cursor.y, pen ? 9 : 17, 0, 7); ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#c2410c';
     if (pen) ctx.fill(); ctx.stroke(); if (!pen) { ctx.lineWidth = 1.5; ctx.strokeStyle = '#10303a'; ctx.beginPath(); ctx.arc(cursor.x, cursor.y, 19, 0, 7); ctx.stroke(); }
@@ -160,6 +165,14 @@ function paint(t) {
     const s = strokes[strokes.length - 1], e = cursor || { x: s[s.length - 1][0], y: s[s.length - 1][1] };
     ctx.beginPath(); ctx.arc(e.x, e.y, 27, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, (t - lifted) / PAUSE)); ctx.lineWidth = 4; ctx.strokeStyle = '#c2410c'; ctx.stroke();
   }
+}
+
+// Show what the camera sees: a light outline of the hand, with the writing finger in front.
+function drawHand() {
+  const line = (ids, w, c) => { ctx.beginPath(); ids.forEach((i, n) => (n ? ctx.lineTo(hand[i].x, hand[i].y) : ctx.moveTo(hand[i].x, hand[i].y))); ctx.lineWidth = w; ctx.strokeStyle = c; ctx.stroke(); };
+  ctx.lineCap = ctx.lineJoin = 'round';
+  [[0, 1, 2, 3, 4], [0, 5, 9, 13, 17, 0], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]].forEach((b) => line(b, 3, 'rgb(255 255 255/.6)'));
+  line([5, 6, 7, 8], 6, '#fff');
 }
 
 // ---------------------------------------------------------------- writing
@@ -247,17 +260,42 @@ $('save').onclick = () => { const a = document.createElement('a'); a.href = URL.
 glass.addEventListener('pointerdown', (e) => { if (e.button) return; try { glass.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ } cursor = null; down(e.clientX, e.clientY); });
 glass.addEventListener('pointermove', (e) => (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).concat().forEach((q) => move(q.clientX, q.clientY)));
 glass.addEventListener('pointerup', up); glass.addEventListener('pointercancel', up);
-let pinched = false, lost = 0;
-/** h: 21 landmarks, normalised to the video, not mirrored. */
-function onHand(h) {
-  if (!h) { if (++lost > 6 && (cursor || pinched)) { cursor = null; if (pinched) { pinched = false; up(); } } return; }
-  lost = 0;
+const penState = window.Gesture.createPen(), STILL = 1000;
+let hand = null, state = 'none', armed = true, stillAt = 0, stillPos = null, goneAt = 0;
+/** h: 21 landmarks normalised to the video, not mirrored. world: the same joints in 3D metres. */
+function onHand(h, world, t = performance.now()) {
+  state = penState.update(h ? world || h : null, t);
+  if (!h) { if (state === 'none') { if (cursor || !goneAt) goneAt = t; cursor = hand = null; up(); armed = true; } return camHint(t); }
+  goneAt = 0;
   const a = video.videoWidth / video.videoHeight || 16 / 9, k = Math.max(W / a, H), w = a * k;
-  const P = (i) => ({ x: W - (h[i].x * w + (W - w) / 2), y: h[i].y * k + (H - k) / 2 }), d = (i, j) => { const p = P(i), q = P(j); return Math.hypot(p.x - q.x, p.y - q.y); };
-  const unit = Math.max(d(0, 9), d(5, 17) * 1.25), gap = d(4, 8) / unit, t = P(4), i = P(8), aim = { x: (t.x + i.x) / 2, y: (t.y + i.y) / 2 };
-  if (cursor) { const m = Math.min(1, 0.3 + Math.hypot(aim.x - cursor.x, aim.y - cursor.y) / unit * 1.6); cursor = { x: cursor.x + (aim.x - cursor.x) * m, y: cursor.y + (aim.y - cursor.y) * m }; } else cursor = aim;
-  // Two thresholds, so the pen does not flicker at the edge of a pinch.
-  if (!pinched && gap < 0.23) { pinched = true; down(cursor.x, cursor.y); } else if (pinched && gap > 0.36) { pinched = false; up(); } else if (pinched) move(cursor.x, cursor.y);
+  hand = h.map((p) => ({ x: W - (p.x * w + (W - w) / 2), y: p.y * k + (H - k) / 2 }));
+  const aim = hand[8], unit = Math.max(Math.hypot(hand[0].x - hand[9].x, hand[0].y - hand[9].y), 40);
+  if (cursor) { const m = Math.min(1, 0.4 + Math.hypot(aim.x - cursor.x, aim.y - cursor.y) / unit * 1.8); cursor = { x: cursor.x + (aim.x - cursor.x) * m, y: cursor.y + (aim.y - cursor.y) * m }; } else cursor = { ...aim };
+  if (state === 'up') { armed = true; if (pen) liftHand(); }
+  else if (pen && penState.changing()) { if (!opening) opening = t; } // the hand may be opening: wait, do not draw
+  else if (armed) {
+    opening = 0;
+    if (!pen) { down(cursor.x, cursor.y); trail = []; stillPos = null; } else move(cursor.x, cursor.y);
+    if (pen) trail.push([t, pen.length]);
+    // Holding the finger still also finishes a letter.
+    if (!stillPos || Math.hypot(cursor.x - stillPos.x, cursor.y - stillPos.y) > unit * 0.16) { stillPos = { ...cursor }; stillAt = t; }
+    else if (pen && t - stillAt > STILL && length(pen) > Math.min(W, H) * 0.12) { up(); armed = false; lifted = t - PAUSE; }
+  }
+  camHint(t);
+}
+let trail = [], opening = 0;
+/** The tip already drifts just before the hand opens, so those last moments are dropped. */
+function liftHand() {
+  const s = pen, cut = trail.filter(([at]) => at <= opening - 60).pop();
+  opening = 0;
+  if (cut && cut[1] > 3) s.length = Math.min(s.length, cut[1]);
+  up();
+  if (length(s) < Math.min(W, H) * 0.025) { strokes = strokes.filter((x) => x !== s); if (!strokes.length) lifted = 0; }
+}
+function camHint(t) {
+  const c = $('cam'), txt = state === 'none' ? (goneAt && t - goneAt > 4000 ? 'Still no hand. Try more light, and keep your whole hand in view' : 'Raise your hand so that the camera sees it')
+    : !armed ? 'Open your hand, then point to write the next letter' : state === 'down' ? 'Drawing. Open your hand to lift the pen' : 'Point with one finger to draw';
+  if (c.textContent !== txt) c.textContent = txt; c.classList.toggle('draw', state === 'down' && armed);
 }
 let stream = null, tracker = null;
 const script = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error('model')); }; document.head.append(s); });
@@ -265,17 +303,17 @@ async function loadTracker() {
   if (tracker) return;
   if (!window.Hands) await script(HANDS + 'hands.js');
   const t = new window.Hands({ locateFile: (f) => HANDS + f });
-  t.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-  t.onResults((r) => { if (mode === 'camera') onHand(r.multiHandLandmarks && r.multiHandLandmarks[0]); });
+  t.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: 0.4, minTrackingConfidence: 0.4 });
+  t.onResults((r) => { if (mode === 'camera') onHand(r.multiHandLandmarks && r.multiHandLandmarks[0], r.multiHandWorldLandmarks && r.multiHandWorldLandmarks[0]); });
   try { await t.initialize(); } catch (e) { throw new Error('model'); }
   tracker = t;
 }
 function begin(m) {
-  mode = m; running++; $('intro').hidden = true; $('top').hidden = $('foot').hidden = false; cursor = null; pinched = false; done = 0; strokes = []; count(); choose('words');
-  say(m === 'camera' ? 'Pinch your thumb and index finger to draw. Follow the pale letter.' : 'Draw the pale letter on the glass');
+  mode = m; running++; $('intro').hidden = true; $('top').hidden = $('foot').hidden = false; cursor = hand = null; penState.reset(); state = 'none'; armed = true; goneAt = 0; $('cam').hidden = m !== 'camera'; $('cam').textContent = ''; resize(); done = 0; strokes = []; count(); choose('words');
+  say(m === 'camera' ? 'Point with one finger and trace the pale letter' : 'Draw the pale letter on the glass');
 }
 function end(message = '') {
-  mode = null; running++; if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; cursor = null; strokes = []; pen = null; ghost = null; resize();
+  mode = null; running++; if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; cursor = hand = null; strokes = []; pen = null; ghost = null; $('cam').hidden = true; resize();
   $('intro').hidden = false; $('top').hidden = $('foot').hidden = true; $('abc').hidden = true; say(''); $('error').textContent = message;
 }
 $('quit').onclick = () => end();
@@ -284,14 +322,16 @@ $('start').onclick = async () => {
   const b = $('start'); $('error').textContent = ''; b.disabled = $('mouse').disabled = true; b.textContent = 'Starting the camera…';
   try {
     if (!navigator.mediaDevices) throw Object.assign(new Error(), { name: 'NotAllowedError' });
-    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: 30 } }, audio: false });
     stream = s; video.srcObject = s; await video.play(); b.textContent = 'Loading the hand model…';
     await loadTracker(); await tracker.send({ image: video }); begin('camera');
     const id = running; s.getVideoTracks()[0].onended = () => { if (id === running) end('The camera was disconnected.'); };
-    let seen = -1;
+    let seen = -1, spent = 0, timed = 0, light = false;
     const track = async () => {
       if (id !== running) return;
-      try { if (video.currentTime !== seen) { seen = video.currentTime; await tracker.send({ image: video }); } } catch (e) { if (id === running) end('Hand tracking stopped working. Reload the page and try again.'); return; }
+      try { if (video.currentTime !== seen) { seen = video.currentTime; const t = performance.now(); await tracker.send({ image: video }); spent += performance.now() - t; timed++;
+        // Slow computer: use the lighter hand model.
+        if (!light && timed === 25) { if (spent / timed > 65) tracker.setOptions({ modelComplexity: 0 }); light = true; } } } catch (e) { if (id === running) end('Hand tracking stopped working. Reload the page and try again.'); return; }
       requestAnimationFrame(track);
     };
     track();
@@ -300,10 +340,13 @@ $('start').onclick = async () => {
       : e.name === 'NotFoundError' ? 'No camera was found. You can use mouse or touch.' : e.name === 'NotReadableError' ? 'Another app is using the camera. Close it and try again.' : 'The camera could not start. Try again, or use mouse or touch.');
   } finally { b.disabled = $('mouse').disabled = false; b.textContent = 'Turn on the camera'; }
 };
+let skipFrame = false;
 function loop() {
   const t = performance.now();
   if (lifted && !pen && t - lifted > PAUSE) finish();
-  paint(t); requestAnimationFrame(loop);
+  // With the camera, half the frames are left to the hand tracker.
+  if (mode !== 'camera' || (skipFrame = !skipFrame)) paint(t);
+  requestAnimationFrame(loop);
 }
 addEventListener('resize', resize);
 (window.MODEL ? Promise.resolve(window.MODEL) : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'model.js'; s.onload = () => ok(window.MODEL); s.onerror = no; document.head.append(s); })).then((m) => {

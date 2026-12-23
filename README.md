@@ -6,7 +6,7 @@ Write Armenian letters in the air, as if on foggy glass. A small neural network 
 
 **[Try it](https://dianaalexanyan.github.io/aybuben/)** with a camera, a mouse or a finger on the screen.
 
-Pinch your thumb and index finger to draw, open them to lift the pen. A letter is read about a second after you stop. In camera mode the page loads the hand model from a CDN. The camera picture and your letters stay in the browser.
+Point with one finger to draw and open your hand to lift the pen. A letter is read about a second after you lift the pen or hold still. In camera mode the page loads the hand model from a CDN. The camera picture and your letters stay in the browser.
 
 ## The problem: no data
 
@@ -42,6 +42,10 @@ An early version read Ռ as Ո in 43% of cases. The network was not to blame: cl
 ## Teaching it your handwriting
 
 Correct a letter once, and the page remembers it. It compares the inner representation of a new drawing with the letters you taught, and close matches vote for your answer. This needs no retraining and works from a single example.
+
+## The pen gesture
+
+The first version drew while you pinched your thumb and index finger. It worked badly: the fingers cover each other, and the hand tracker often loses the hand. On 3D images of hands it found almost every pointing hand, but few pinching ones. `gesture.js` now looks at how far the index finger reaches compared with the middle finger, in 3D, so a finger aimed at the camera also counts.
 
 ## Train it yourself
 
