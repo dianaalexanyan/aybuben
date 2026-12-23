@@ -10,7 +10,7 @@
   const reach = (h, k) => dist(h[k + 3], h[0]) / (dist(h[k + 1], h[0]) || 1);
 
   /** How clearly one index finger points: index reach minus middle finger reach. */
-  const pointing = (h) => (reach(h, 5) < 1.04 ? 0 : reach(h, 5) - reach(h, 9));
+  const pointing = (h) => (reach(h, 5) < 0.96 ? 0 : reach(h, 5) - reach(h, 9));
 
   function createPen({ settle = 70, patience = 350 } = {}) {
     let down = false, since = null, seen = -Infinity;
@@ -21,7 +21,7 @@
         down = false; since = null; return 'none';
       }
       seen = t;
-      const p = pointing(world), want = down ? p > 0.08 : p > 0.17; // two thresholds stop flicker
+      const p = pointing(world), want = down ? p > 0.05 : p > 0.12; // two thresholds stop flicker
       if (want === down) since = null;
       else if (since === null) since = t;
       else if (t - since >= settle) { down = want; since = null; }

@@ -89,8 +89,8 @@ footer>*{pointer-events:auto}
   <small>Everything runs in your browser. The camera picture and your letters are not sent anywhere.</small>
 </section>
 <div id="abc" hidden role="dialog" aria-modal="true" aria-labelledby="abch"><div><h2 id="abch">Which letter did you write?</h2><div id="grid" lang="hy"></div><button class="link" id="close">Close</button></div></div>
-<script src="net.js"></script>
-<script src="gesture.js"></script>
+<script src="net.js?v=3"></script>
+<script src="gesture.js?v=3"></script>
 <script>
 const $ = (id) => document.getElementById(id), HANDS = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/', KEY = 'aybuben-v1';
 const video = $('video'), glass = $('glass'), ctx = glass.getContext('2d');
@@ -349,7 +349,7 @@ function loop() {
   requestAnimationFrame(loop);
 }
 addEventListener('resize', resize);
-(window.MODEL ? Promise.resolve(window.MODEL) : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'model.js'; s.onload = () => ok(window.MODEL); s.onerror = no; document.head.append(s); })).then((m) => {
+(window.MODEL ? Promise.resolve(window.MODEL) : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'model.js?v=3'; s.onload = () => ok(window.MODEL); s.onerror = no; document.head.append(s); })).then((m) => {
   reader = window.Aybuben.createReader(m);
   mine.filter((e) => e.taught).forEach((e) => reader.teach(e.y, e.strokes));
   $('grid').innerHTML = ''; m.letters.forEach((l) => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => correct(l); $('grid').append(b); });
